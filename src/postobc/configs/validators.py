@@ -23,7 +23,7 @@
 Validation rules for centralized polygon segmentation configurations.
 
 Enforces parameter boundaries, allowable drivers, and stage decoupling
-contracts across common, intersect, merge, and visual settings.
+contracts across common, intersect, merge, sweep, and visual settings.
 
 Public APIs:
     - `SUPPORTED_FORMATS`: Supported spatial output drivers.
@@ -31,6 +31,7 @@ Public APIs:
     - `validate_common`: Validate shared global settings.
     - `validate_intersect`: Validate Stage 1 geometric settings.
     - `validate_merge`: Validate Stage 2 merge settings.
+    - `validate_sweep`: Validate Stage 2 parameter sweep settings.
     - `validate_visual`: Validate visualization settings.
     - `validate_stage_config`: Decoupled validator for active stage.
 '''
@@ -39,7 +40,9 @@ Public APIs:
 import postobc.configs.schemas as schemas
 
 SUPPORTED_FORMATS: frozenset[str] = frozenset({"filegdb", "geopackage"})
-SUPPORTED_STAGES: frozenset[str] = frozenset({"intersect", "merge", "e2e"})
+SUPPORTED_STAGES: frozenset[str] = frozenset(
+    {"intersect", "merge", "sweep", "e2e"}
+)
 
 
 # ----- public functions
@@ -122,6 +125,52 @@ def validate_merge(config: schemas.MergeConfig) -> None:
     _validate_non_empty_str(config.layer_version, "layer_version")
 
 
+def validate_sweep(config: schemas.SweepConfig) -> None:
+    '''
+    Validate Stage 2 merge parameter sweep settings.
+
+    Args:
+        config:
+            Sweep configuration instance.
+
+    Raises:
+        ValueError:
+            If trials are missing, empty, duplicated, or invalid.
+    '''
+    if not config.trials:
+        raise ValueError(
+            "Configuration 'sweep.trials' must contain at least one trial."
+        )
+
+    seen_names: set[str] = set()
+    for index, trial in enumerate(config.trials, start=1):
+        name = trial.name.strip()
+        if not name:
+            raise ValueError(
+                f"Sweep trial #{index} requires a non-empty 'name'."
+            )
+        if name in seen_names:
+            raise ValueError(f"Duplicate sweep trial name: {name!r}.")
+        seen_names.add(name)
+
+        if trial.threshold < 0.0:
+            raise ValueError(
+                f"Sweep trial {name!r} threshold must be non-negative."
+            )
+        if trial.per_metric_thresholds:
+            for metric, tolerance in trial.per_metric_thresholds.items():
+                if tolerance < 0.0:
+                    raise ValueError(
+                        f"Sweep trial {name!r} threshold for metric "
+                        f"{metric!r} must be non-negative."
+                    )
+
+    if config.destination_gdb_name is not None:
+        _validate_non_empty_str(
+            config.destination_gdb_name, "sweep.destination_gdb_name"
+        )
+
+
 def validate_visual(config: schemas.VisualConfig) -> None:
     '''
     Validate visualization configuration options.
@@ -166,6 +215,8 @@ def validate_stage_config(
         _validate_intersect_stage(config)
     elif stage == "merge":
         _validate_merge_stage(config)
+    elif stage == "sweep":
+        _validate_sweep_stage(config)
     elif stage == "e2e":
         _validate_e2e_stage(config)
 
@@ -191,6 +242,14 @@ def _validate_merge_stage(config: schemas.RootConfig) -> None:
     validate_merge(config.merge)
     if config.visual and config.visual.visualize:
         validate_visual(config.visual)
+
+
+def _validate_sweep_stage(config: schemas.RootConfig) -> None:
+    '''Validate stage 2 parameter sweep requirements.'''
+    _validate_merge_stage(config)
+    if config.sweep is None:
+        raise ValueError("Stage 'sweep' requires 'sweep' section.")
+    validate_sweep(config.sweep)
 
 
 def _validate_e2e_stage(config: schemas.RootConfig) -> None:

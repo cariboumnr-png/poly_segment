@@ -161,3 +161,45 @@ def test_cli_e2e_subcommand(tmp_path: pathlib.Path) -> None:
         mock_merge.assert_called_once()
         stage2_cfg = mock_merge.call_args[0][0]
         assert stage2_cfg.threshold == 0.12
+
+
+def test_cli_sweep_subcommand(tmp_path: pathlib.Path) -> None:
+    '''
+    Validate sweep subcommand dispatches to the sweep orchestrator.
+
+    Given:
+        A JSON configuration containing merge and sweep blocks.
+    When:
+        CLI `sweep` subcommand is executed with `--no-visualize`.
+    Then:
+        `run_merge_sweep` receives the resolved root configuration.
+    '''
+    cfg_file = tmp_path / "sweep.json"
+    cfg_file.write_text(
+        json.dumps(
+            {
+                "common": {"mu": 780},
+                "merge": {"threshold": 0.10},
+                "sweep": {
+                    "trials": [
+                        {"name": "trial_a", "threshold": 0.08},
+                    ],
+                },
+            }
+        ),
+        encoding="utf-8",
+    )
+
+    with mock.patch(
+        "postobc.merge.sweep.run_merge_sweep",
+        return_value={"trials": {"trial_a": None}},
+    ) as mock_sweep:
+        exit_code = cli.main(
+            ["sweep", "--config", str(cfg_file), "--no-visualize"]
+        )
+        assert exit_code == 0
+        mock_sweep.assert_called_once()
+        root_cfg = mock_sweep.call_args[0][0]
+        assert root_cfg.sweep is not None
+        assert root_cfg.sweep.trials[0].name == "trial_a"
+        assert mock_sweep.call_args.kwargs["visualize"] is False

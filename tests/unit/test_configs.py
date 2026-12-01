@@ -251,6 +251,149 @@ def test_load_config_file(tmp_path: pathlib.Path) -> None:
     ).resolve()
 
 
+def test_parse_sweep_config(tmp_path: pathlib.Path) -> None:
+    '''
+    Validate sweep configuration parsing and path resolution.
+
+    Given:
+        A dictionary with merge and sweep sections plus output paths.
+    When:
+        Parsed under 'sweep' stage mode.
+    Then:
+        Trial dataclasses and resolved sweep paths are produced.
+    '''
+    raw = {
+        "common": {"mu": 780},
+        "merge": {"threshold": 0.10},
+        "sweep": {
+            "destination_gdb_name": "sweep.gdb",
+            "output_summary": "out/summary.json",
+            "output_image": "out/sweep.png",
+            "output_html": "out/sweep.html",
+            "trials": [
+                {
+                    "name": "trial_a",
+                    "threshold": 0.08,
+                    "metrics": ["zq95"],
+                },
+                {
+                    "name": "trial_b",
+                    "per_metric_thresholds": {
+                        "zq95": 0.05,
+                        "vci_1m": 0.02,
+                    },
+                },
+            ],
+        },
+    }
+
+    config = configs.parse_dict(raw, base_dir=tmp_path, stage="sweep")
+    assert config.sweep is not None
+    assert config.sweep.destination_gdb_name == "sweep.gdb"
+    assert config.sweep.output_summary == (
+        tmp_path / "out" / "summary.json"
+    ).resolve()
+    assert config.sweep.output_image == (
+        tmp_path / "out" / "sweep.png"
+    ).resolve()
+    assert config.sweep.output_html == (
+        tmp_path / "out" / "sweep.html"
+    ).resolve()
+
+    assert len(config.sweep.trials) == 2
+    first, second = config.sweep.trials
+    assert first.name == "trial_a"
+    assert first.label == "Trial: trial_a"
+    assert first.threshold == 0.08
+    assert first.metrics == ("zq95",)
+    assert second.threshold == 0.10
+    assert second.per_metric_thresholds == {
+        "zq95": 0.05,
+        "vci_1m": 0.02,
+    }
+
+
+def test_sweep_requires_trials(tmp_path: pathlib.Path) -> None:
+    '''
+    Validate that a sweep section without trials is rejected.
+
+    Given:
+        A sweep configuration dictionary omitting the trials list.
+    When:
+        Parsed under 'sweep' stage mode.
+    Then:
+        ValueError identifies the missing trials field.
+    '''
+    raw = {
+        "common": {"mu": 780},
+        "merge": {"threshold": 0.10},
+        "sweep": {"destination_gdb_name": "sweep.gdb"},
+    }
+    with _raises(ValueError, match="sweep.trials"):
+        configs.parse_dict(raw, base_dir=tmp_path, stage="sweep")
+
+
+def test_sweep_rejects_invalid_trials(tmp_path: pathlib.Path) -> None:
+    '''
+    Validate sweep trial validation rules.
+
+    Given:
+        Sweep configurations with duplicate names and negative tolerances.
+    When:
+        Parsed under 'sweep' stage mode.
+    Then:
+        ValueError is raised for each invalid trial definition.
+    '''
+    duplicate = {
+        "common": {"mu": 780},
+        "merge": {"threshold": 0.10},
+        "sweep": {
+            "trials": [
+                {"name": "same"},
+                {"name": "same"},
+            ],
+        },
+    }
+    with _raises(ValueError, match="Duplicate sweep trial name"):
+        configs.parse_dict(duplicate, base_dir=tmp_path, stage="sweep")
+
+    negative = {
+        "common": {"mu": 780},
+        "merge": {"threshold": 0.10},
+        "sweep": {
+            "trials": [
+                {
+                    "name": "bad",
+                    "per_metric_thresholds": {"zq95": -0.01},
+                },
+            ],
+        },
+    }
+    with _raises(ValueError, match="must be non-negative"):
+        configs.parse_dict(negative, base_dir=tmp_path, stage="sweep")
+
+
+def test_sweep_stage_requires_sweep_block(
+    tmp_path: pathlib.Path,
+) -> None:
+    '''
+    Validate decoupled validation for sweep stage requirements.
+
+    Given:
+        A dictionary with merge but no sweep section.
+    When:
+        Parsed under 'sweep' stage mode.
+    Then:
+        ValueError is raised identifying the missing sweep section.
+    '''
+    raw = {
+        "common": {"mu": 780},
+        "merge": {"threshold": 0.10},
+    }
+    with _raises(ValueError, match="requires 'sweep'"):
+        configs.parse_dict(raw, base_dir=tmp_path, stage="sweep")
+
+
 # ----- private helpers
 @contextlib.contextmanager
 def _raises(

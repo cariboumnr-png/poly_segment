@@ -80,6 +80,13 @@ def parse_dict(
         else None
     )
 
+    sweep_block = raw.get("sweep")
+    sweep = (
+        _parse_sweep(sweep_block, base_dir)
+        if sweep_block is not None
+        else None
+    )
+
     visual_block = raw.get("visual")
     visual = (
         _parse_visual(visual_block, base_dir)
@@ -91,6 +98,7 @@ def parse_dict(
         common=common,
         intersect=intersect,
         merge=merge,
+        sweep=sweep,
         visual=visual,
     )
 
@@ -238,6 +246,81 @@ def _parse_merge(
         output_layer_name=raw.get("output_layer_name"),
         destination_gdb_name=raw.get("destination_gdb_name"),
     )
+
+
+def _parse_sweep(
+    raw: dict[str, typing.Any],
+    base_dir: pathlib.Path,
+) -> schemas.SweepConfig:
+    '''Parse Stage 2 merge parameter sweep settings.'''
+    trials = _parse_trials(raw.get("trials"))
+
+    destination_gdb_name = raw.get("destination_gdb_name")
+    if destination_gdb_name is not None:
+        destination_gdb_name = _require_str(
+            destination_gdb_name, "sweep.destination_gdb_name"
+        )
+
+    return schemas.SweepConfig(
+        trials=trials,
+        destination_gdb_name=destination_gdb_name,
+        output_summary=_resolve_opt_path(
+            raw.get("output_summary"), base_dir, "sweep.output_summary"
+        ),
+        output_image=_resolve_opt_path(
+            raw.get("output_image"), base_dir, "sweep.output_image"
+        ),
+        output_html=_resolve_opt_path(
+            raw.get("output_html"), base_dir, "sweep.output_html"
+        ),
+    )
+
+
+def _parse_trials(
+    value: object,
+) -> tuple[schemas.SweepTrial, ...]:
+    '''Parse sweep trial specifications into immutable dataclasses.'''
+    if value is None:
+        raise ValueError("Configuration 'sweep.trials' is required.")
+    if not isinstance(value, (list, tuple)):
+        raise TypeError("Field 'sweep.trials' must be a list.")
+
+    parsed: list[schemas.SweepTrial] = []
+    for index, item in enumerate(value, start=1):
+        if not isinstance(item, dict):
+            raise TypeError(f"Sweep trial #{index} must be an object.")
+        if "name" not in item:
+            raise ValueError(f"Sweep trial #{index} requires a 'name'.")
+
+        name = _require_str(item["name"], f"sweep.trials[{index}].name")
+        label = _require_str(
+            item.get("label", f"Trial: {name}"),
+            f"sweep.trials[{index}].label",
+        )
+        output_layer_name = item.get("output_layer_name")
+        if output_layer_name is not None:
+            output_layer_name = _require_str(
+                output_layer_name,
+                f"sweep.trials[{index}].output_layer_name",
+            )
+
+        parsed.append(
+            schemas.SweepTrial(
+                name=name,
+                label=label,
+                description=str(item.get("description", "")),
+                threshold=_require_float(
+                    item.get("threshold", 0.10),
+                    f"sweep.trials[{index}].threshold",
+                ),
+                metrics=_parse_metrics(item.get("metrics")),
+                per_metric_thresholds=_parse_per_metric_thresholds(
+                    item.get("per_metric_thresholds")
+                ),
+                output_layer_name=output_layer_name,
+            )
+        )
+    return tuple(parsed)
 
 
 def _parse_visual(

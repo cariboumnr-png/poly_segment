@@ -23,7 +23,8 @@
 Top-level namespace for the postobc package.
 
 Exposes stable configuration dataclasses, workflow execution runners,
-rule definitions, and visualization utilities via lazy resolution.
+rule definitions, sweep orchestration, and visualization utilities via
+lazy resolution.
 
 Public APIs:
     - `WorkflowConfig`: Configuration dataclass for intersection.
@@ -33,8 +34,12 @@ Public APIs:
     - `MetricDifferenceRule`: Rule comparing metric differences.
     - `RuleSet`: Composite rule container evaluating rules.
     - `DefaultMergeRuleSet`: Default rule comparing standard metrics.
+    - `SweepTrial`: Single merge parameter combination trial.
+    - `SweepConfig`: Multi-trial merge parameter sweep options.
+    - `DEFAULT_SWEEP_TRIALS`: Predefined demonstration sweep trials.
     - `merge_intersected_polygons`: Spatial operation to merge polygons.
     - `run_merge`: Execute the complete polygon merge workflow.
+    - `run_merge_sweep`: Execute a merge parameter sweep.
     - `LANDCOVER_COLORS`: Mapping of vegetation classes to hex colors.
     - `generate_interactive_html`: Render self-contained HTML viewer.
     - `plot_comparison_figure`: Render multi-panel comparison graphic.
@@ -51,18 +56,23 @@ __all__ = [
     'configs',
     'intersect',
     'merge',
+    'testing',
     'visual',
     # intersect public APIs
     'WorkflowConfig',
     'run_workflow',
     # merge public APIs
+    'DEFAULT_SWEEP_TRIALS',
     'DefaultMergeRuleSet',
     'MergeConfig',
     'MergeRule',
     'MetricDifferenceRule',
     'RuleSet',
+    'SweepConfig',
+    'SweepTrial',
     'merge_intersected_polygons',
     'run_merge',
+    'run_merge_sweep',
     # visual public APIs
     'LANDCOVER_COLORS',
     'generate_interactive_html',
@@ -77,7 +87,10 @@ if typing.TYPE_CHECKING:
     from . import configs
     from . import intersect
     from . import merge
+    from . import testing
     from . import visual
+    from .configs.schemas import SweepConfig
+    from .configs.schemas import SweepTrial
     from .intersect.configs import WorkflowConfig
     from .intersect.executor import run_workflow
     from .merge.configs import MergeConfig
@@ -87,6 +100,8 @@ if typing.TYPE_CHECKING:
     from .merge.rules import MetricDifferenceRule
     from .merge.rules import RuleSet
     from .merge.spatial import merge_intersected_polygons
+    from .merge.sweep import DEFAULT_SWEEP_TRIALS
+    from .merge.sweep import run_merge_sweep
     from .visual.renderer import LANDCOVER_COLORS
     from .visual.renderer import generate_interactive_html
     from .visual.renderer import plot_comparison_figure
@@ -95,7 +110,7 @@ if typing.TYPE_CHECKING:
 
 def __getattr__(name: str) -> typing.Any:
     '''Resolve top-level lazy exports and submodules on demand.'''
-    if name in {'cli', 'configs', 'intersect', 'merge', 'visual'}:
+    if name in {'cli', 'configs', 'intersect', 'merge', 'testing', 'visual'}:
         return importlib.import_module(f'.{name}', __package__)
 
     if name in {'WorkflowConfig', 'run_workflow'}:
@@ -103,13 +118,17 @@ def __getattr__(name: str) -> typing.Any:
         return getattr(module, name)
 
     if name in {
+        'DEFAULT_SWEEP_TRIALS',
         'DefaultMergeRuleSet',
         'MergeConfig',
         'MergeRule',
         'MetricDifferenceRule',
         'RuleSet',
+        'SweepConfig',
+        'SweepTrial',
         'merge_intersected_polygons',
         'run_merge',
+        'run_merge_sweep',
     }:
         module = importlib.import_module('.merge', __package__)
         return getattr(module, name)

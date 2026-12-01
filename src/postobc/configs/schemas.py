@@ -23,13 +23,15 @@
 Centralized configuration schemas for polygon segmentation pipelines.
 
 Provides strongly-typed, flat dataclasses representing common runtime
-options, Stage 1 (intersect) settings, Stage 2 (merge) tolerances, and
-visualization outputs.
+options, Stage 1 (intersect) settings, Stage 2 (merge) tolerances,
+parameter sweep trials, and visualization outputs.
 
 Public APIs:
     - `CommonConfig`: Shared execution options across stages.
     - `IntersectConfig`: Stage 1 geometric intersection parameters.
     - `MergeConfig`: Stage 2 polygon merging rules and tolerances.
+    - `SweepTrial`: Single merge parameter combination trial.
+    - `SweepConfig`: Multi-trial merge parameter sweep options.
     - `VisualConfig`: Visual comparison and HTML export parameters.
     - `RootConfig`: Unified configuration container with adapters.
 '''
@@ -90,6 +92,30 @@ class MergeConfig:
 
 # pylint: disable=too-many-instance-attributes
 @dataclasses.dataclass(frozen=True, slots=True)
+class SweepTrial:
+    '''Single merge parameter combination trial.'''
+    name: str
+    label: str
+    description: str = ""
+    threshold: float = 0.10
+    metrics: tuple[str, ...] | None = None
+    per_metric_thresholds: dict[str, float] | None = None
+    output_layer_name: str | None = None
+
+
+# pylint: disable=too-many-instance-attributes
+@dataclasses.dataclass(frozen=True, slots=True)
+class SweepConfig:
+    '''Multi-trial merge parameter sweep options.'''
+    trials: tuple[SweepTrial, ...]
+    destination_gdb_name: str | None = None
+    output_summary: pathlib.Path | None = None
+    output_image: pathlib.Path | None = None
+    output_html: pathlib.Path | None = None
+
+
+# pylint: disable=too-many-instance-attributes
+@dataclasses.dataclass(frozen=True, slots=True)
 class VisualConfig:
     '''Visual comparison and interactive HTML export options.'''
     visualize: bool = True
@@ -105,6 +131,7 @@ class RootConfig:
     common: CommonConfig
     intersect: IntersectConfig | None = None
     merge: MergeConfig | None = None
+    sweep: SweepConfig | None = None
     visual: VisualConfig | None = None
 
     def to_stage1_config(self) -> typing.Any:

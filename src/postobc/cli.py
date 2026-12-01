@@ -23,13 +23,15 @@
 Command-line interface and orchestrator for postobc pipelines.
 
 Provides subcommands to execute Stage 1 (intersect), Stage 2 (merge),
-or the complete end-to-end workflow from a unified JSON configuration.
+a Stage 2 parameter sweep, or the complete end-to-end workflow from a
+unified JSON configuration.
 
 Public APIs:
     - `DEFAULT_CONFIG_PATH`: Default configuration file path.
     - `build_parser`: Construct command-line argument parser.
     - `run_intersect`: Programmatic Stage 1 execution entry point.
     - `run_merge`: Programmatic Stage 2 execution entry point.
+    - `run_sweep`: Programmatic Stage 2 sweep entry point.
     - `run_e2e`: Programmatic end-to-end execution entry point.
     - `main`: Command-line interface entry point.
 '''
@@ -67,6 +69,11 @@ def build_parser() -> argparse.ArgumentParser:
 
     _add_stage_parser(subparsers, "intersect", "Run Stage 1 intersection.")
     _add_stage_parser(subparsers, "merge", "Run Stage 2 polygon merge.")
+    _add_stage_parser(
+        subparsers,
+        "sweep",
+        "Run Stage 2 merge parameter sweep.",
+    )
     _add_stage_parser(subparsers, "e2e", "Run full end-to-end pipeline.")
 
     return parser
@@ -124,6 +131,38 @@ def run_merge(
         _render_visuals(config, stage2_config, merged_gdf)
 
     return merged_gdf
+
+
+def run_sweep(
+    config_path: pathlib.Path,
+    visualize: bool | None = None,
+) -> dict[str, typing.Any]:
+    '''
+    Execute a Stage 2 merge parameter sweep from configuration file.
+
+    Args:
+        config_path:
+            Path to JSON configuration file.
+        visualize:
+            Whether to render sweep visuals; None defers to configuration.
+
+    Returns:
+        dict[str, typing.Any]:
+            Sweep execution report containing trial results and paths.
+    '''
+    import postobc.merge.sweep as sweep
+
+    config = configs.load_config(config_path, stage="sweep")
+    LOGGER.info(
+        "Starting Stage 2 sweep with %d trials.",
+        len(config.sweep.trials) if config.sweep else 0,
+    )
+    report = sweep.run_merge_sweep(config, visualize=visualize)
+    LOGGER.info(
+        "Stage 2 sweep completed: %d trials.",
+        len(report["trials"]),
+    )
+    return report
 
 
 def run_e2e(
@@ -184,6 +223,11 @@ def main(argv: typing.Sequence[str] | None = None) -> int:
         run_intersect(config_path)
     elif args.command == "merge":
         run_merge(config_path, visualize=not args.no_visualize)
+    elif args.command == "sweep":
+        run_sweep(
+            config_path,
+            visualize=False if args.no_visualize else None,
+        )
     elif args.command == "e2e":
         run_e2e(config_path, visualize=not args.no_visualize)
 
@@ -211,7 +255,7 @@ def _add_stage_parser(
         action="store_true",
         help="Enable debug-level logging.",
     )
-    if name in {"merge", "e2e"}:
+    if name in {"merge", "sweep", "e2e"}:
         sub.add_argument(
             "--no-visualize",
             action="store_true",
