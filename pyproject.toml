@@ -7,6 +7,7 @@ name = "postobc"
 version = "0.1.0"
 description = "Multi-scale polygon segmentation, intersection, and merge analysis."
 readme = "readme.md"
+license = { text = "Apache-2.0" }
 requires-python = ">=3.12"
 dependencies = [
     "geopandas>=0.14.0",

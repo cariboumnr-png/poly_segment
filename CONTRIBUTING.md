@@ -13,9 +13,13 @@ For development-related questions, contact: wenxi.feng@ontario.ca
 ## How to Contribute
 
 1. Fork the repository and create a feature branch.
-2. Ensure your changes follow PEP 8 and include descriptive commit messages.
-3. Submit a pull request using GitHub.
-4. All contributions will be reviewed for:
+2. Ensure your changes follow the repository conventions described in the
+   README.md "Development and contributing" section, including PEP 8, the
+   project line-length limits, Crown copyright headers, and descriptive
+   commit messages.
+3. Run the test suite before opening a pull request.
+4. Submit a pull request using GitHub.
+5. All contributions will be reviewed for:
    - technical quality
    - security considerations
    - alignment with MNRF and OPS policies
@@ -30,4 +34,3 @@ contributions must be compatible with OPS intellectual property requirements.
 
 Contributors are expected to behave respectfully and professionally. Any
 inappropriate behaviour may result in rejection of contributions.
-``
