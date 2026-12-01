@@ -2,6 +2,9 @@
 
 **Status:** Accepted — Implemented
 **Date:** 2026-11-23
+**Note:** The coexistence period described below concluded with
+[ADR-0002](ADR-0002-retire-legacy-root-modules.md), which retired the
+legacy root modules and consolidated the package API.
 
 ---
 
