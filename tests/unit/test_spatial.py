@@ -31,9 +31,9 @@ import geopandas
 import pytest
 import shapely.geometry
 # local imports
-from merge.rules import MetricDifferenceRule
-from merge.spatial import _DisjointSet
-from merge.spatial import merge_intersected_polygons
+from postobc.merge.rules import MetricDifferenceRule
+from postobc.merge.spatial import _DisjointSet
+from postobc.merge.spatial import merge_intersected_polygons
 
 
 # ----- test cases

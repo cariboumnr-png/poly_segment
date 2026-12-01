@@ -57,6 +57,7 @@ def test_postobc_top_level_lazy_imports() -> None:
     assert postobc.configs is not None
     assert postobc.intersect is not None
     assert postobc.merge is not None
+    assert postobc.testing is not None
     assert postobc.visual is not None
 
     # intersect symbols
@@ -69,8 +70,12 @@ def test_postobc_top_level_lazy_imports() -> None:
     assert postobc.MetricDifferenceRule is not None
     assert postobc.RuleSet is not None
     assert postobc.DefaultMergeRuleSet is not None
+    assert postobc.SweepConfig is not None
+    assert postobc.SweepTrial is not None
+    assert len(postobc.DEFAULT_SWEEP_TRIALS) > 0
     assert callable(postobc.merge_intersected_polygons)
     assert callable(postobc.run_merge)
+    assert callable(postobc.run_merge_sweep)
 
     # visual symbols
     assert isinstance(postobc.LANDCOVER_COLORS, dict)
@@ -101,9 +106,17 @@ def test_postobc_subpackage_lazy_imports() -> None:
     assert postobc.merge.MetricDifferenceRule is not None
     assert postobc.merge.RuleSet is not None
     assert postobc.merge.DefaultMergeRuleSet is not None
+    assert postobc.merge.SweepConfig is not None
+    assert postobc.merge.SweepTrial is not None
+    assert len(postobc.merge.DEFAULT_SWEEP_TRIALS) > 0
     assert callable(postobc.merge.merge_intersected_polygons)
     assert callable(postobc.merge.run_merge)
+    assert callable(postobc.merge.run_merge_sweep)
     assert callable(postobc.merge.run_workflow)
+
+    assert callable(postobc.testing.generate_dummy_dataset)
+    assert callable(postobc.testing.parse_args)
+    assert callable(postobc.testing.main)
 
     assert isinstance(postobc.visual.LANDCOVER_COLORS, dict)
     assert callable(postobc.visual.generate_interactive_html)
@@ -127,6 +140,7 @@ def test_postobc_invalid_attribute_raises() -> None:
         postobc.configs,
         postobc.intersect,
         postobc.merge,
+        postobc.testing,
         postobc.visual,
     )
     for target in targets:

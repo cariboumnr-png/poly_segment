@@ -20,11 +20,11 @@
 # =========================================================================== #
 
 '''
-Integration tests for the complete merge workflow.
+Integration tests for the complete postobc workflows.
 
 Validates end-to-end execution for File Geodatabase and GeoPackage
-outputs, two-stage sequential execution, and multi-trial parameter
-sweeps with extended visualization artifacts.
+outputs, two-stage sequential execution, multi-trial parameter sweeps
+with visualization artifacts, and unified CLI orchestration.
 '''
 
 # standard imports
@@ -33,15 +33,14 @@ import pathlib
 # third-party imports
 import pyogrio
 # local imports
-from intersect import WorkflowConfig as IntersectConfig
-from intersect import run_workflow as run_intersect
-from merge import MergeConfig
-from merge import run_merge
-from run_merge_sweep import SweepConfig
-from run_merge_sweep import SweepTrial
-from run_merge_sweep import load_sweep_config
-from run_merge_sweep import run_merge_sweep
-from visual import render_workflow_visualizations
+import postobc.cli as cli
+from postobc.configs import SweepTrial
+from postobc.intersect import WorkflowConfig as IntersectConfig
+from postobc.intersect import run_workflow as run_intersect
+from postobc.merge import MergeConfig
+from postobc.merge import run_merge
+from postobc.merge.sweep import run_merge_sweep
+from postobc.visual import render_workflow_visualizations
 
 
 # ----- test cases
@@ -401,62 +400,6 @@ def test_merge_sweep_visualization_integration(
     assert "<svg" in html_text
 
 
-def test_load_sweep_config_json(
-    tmp_path: pathlib.Path,
-) -> None:
-    '''
-    Validate JSON loading and conversion into SweepConfig.
-
-    Given:
-        A valid JSON sweep configuration document with trials.
-    When:
-        `load_sweep_config` parses the JSON file.
-    Then:
-        A validated `SweepConfig` instance with parsed trials is produced.
-    '''
-    cfg_file = tmp_path / "custom_sweep.json"
-    cfg_file.write_text(
-        json.dumps({
-            "mu": 780,
-            "source_folder": str(tmp_path),
-            "source_gdb_name": "test_src",
-            "destination_folder": str(tmp_path),
-            "destination_gdb_name": "test_sweep.gdb",
-            "trials": [
-                {
-                    "name": "trial_a",
-                    "threshold": 0.08,
-                    "metrics": ["zq95"],
-                },
-                {
-                    "name": "trial_b",
-                    "threshold": 0.04,
-                    "per_metric_thresholds": {
-                        "zq95": 0.05,
-                        "vci_1m": 0.02,
-                    },
-                },
-            ],
-            "visualize": False,
-        }),
-        encoding="utf-8",
-    )
-
-    sweep_cfg = load_sweep_config(cfg_file)
-    assert isinstance(sweep_cfg, SweepConfig)
-    assert sweep_cfg.base_config.mu == 780
-    assert sweep_cfg.destination_gdb_name == "test_sweep.gdb"
-    assert len(sweep_cfg.trials) == 2
-    assert sweep_cfg.trials[0].name == "trial_a"
-    assert sweep_cfg.trials[0].metrics == ("zq95",)
-    assert sweep_cfg.trials[0].threshold == 0.08
-    assert sweep_cfg.trials[1].per_metric_thresholds == {
-        "zq95": 0.05,
-        "vci_1m": 0.02,
-    }
-    assert sweep_cfg.visualize is False
-
-
 def test_render_single_workflow_visualizations(
     synthetic_data: tuple[pathlib.Path, pathlib.Path],
 ) -> None:
@@ -516,3 +459,68 @@ def test_render_single_workflow_visualizations(
     assert res_html is not None and res_html.exists()
     html_text = res_html.read_text(encoding="utf-8")
     assert "<svg" in html_text
+
+
+def test_cli_e2e_pipeline(
+    synthetic_data: tuple[pathlib.Path, pathlib.Path],
+) -> None:
+    '''
+    Validate unified CLI end-to-end pipeline execution.
+
+    Given:
+        A synthetic source dataset and a unified JSON configuration.
+    When:
+        `postobc` end-to-end execution runs through the CLI adapter.
+    Then:
+        Stage 1, Stage 2, and visual artifacts are all produced.
+    '''
+    tmp_dir, source_gdb = synthetic_data
+    output_dir = tmp_dir / "cli_output"
+    cfg_file = tmp_dir / "cli_config.json"
+    cfg_file.write_text(
+        json.dumps(
+            {
+                "common": {
+                    "mu": 780,
+                    "output_format": "filegdb",
+                    "overwrite": True,
+                },
+                "intersect": {
+                    "source_folder": str(tmp_dir),
+                    "source_gdb_name": "test_segmentation",
+                    "source_layer_prefix": "segmented_objects",
+                    "object_level_merge": 3,
+                    "destination_folder": str(output_dir),
+                    "gdb_version": "cli_001",
+                    "table_version": "cli_001",
+                },
+                "merge": {
+                    "threshold": 0.10,
+                    "gdb_version": "cli_001",
+                    "layer_version": "cli_001",
+                },
+                "visual": {
+                    "visualize": True,
+                    "raw_gdb": str(source_gdb),
+                    "output_image": str(output_dir / "cli.png"),
+                    "output_html": str(output_dir / "cli.html"),
+                },
+            }
+        ),
+        encoding="utf-8",
+    )
+
+    merged_gdf = cli.run_e2e(cfg_file)
+
+    assert not merged_gdf.empty
+    assert "merge_cluster_id" in merged_gdf.columns
+
+    assert (output_dir / "cli.png").exists()
+    assert (output_dir / "cli.html").exists()
+
+    stage1_gdb = (
+        output_dir / "isi_mu780_postOBC_intersect_vercli_001.gdb"
+    )
+    stage2_gdb = output_dir / "isi_mu780_postOBC_merge_vercli_001.gdb"
+    assert stage1_gdb.exists()
+    assert stage2_gdb.exists()

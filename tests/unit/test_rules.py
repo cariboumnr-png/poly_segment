@@ -30,10 +30,10 @@ rule sets under 'all' and 'any' modes, and automatic field resolution.
 import numpy
 import pandas
 # local imports
-from merge.rules import DefaultMergeRuleSet
-from merge.rules import MetricDifferenceRule
-from merge.rules import RuleSet
-from merge.rules import auto_resolve_field_mapping
+from postobc.merge.rules import DefaultMergeRuleSet
+from postobc.merge.rules import MetricDifferenceRule
+from postobc.merge.rules import RuleSet
+from postobc.merge.rules import auto_resolve_field_mapping
 
 
 # ----- test cases

@@ -34,7 +34,7 @@ import pathlib
 # third-party imports
 import pytest
 # local imports
-from scripts.generate_dummy_data import generate_dummy_dataset
+from postobc.testing.dummy_data import generate_dummy_dataset
 
 
 # ----- shared fixtures
