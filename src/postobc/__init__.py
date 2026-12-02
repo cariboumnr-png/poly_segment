@@ -27,6 +27,8 @@ rule definitions, sweep orchestration, and visualization utilities via
 lazy resolution.
 
 Public APIs:
+    - `RunResult`: Execution summary and artifact container.
+    - `run_stage`: Validate configuration and run a pipeline stage.
     - `WorkflowConfig`: Configuration dataclass for intersection.
     - `run_workflow`: Execute polygon-neighbour analysis workflow.
     - `MergeConfig`: Configuration dataclass for polygon merging.
@@ -56,8 +58,13 @@ __all__ = [
     'configs',
     'intersect',
     'merge',
+    'notebook',
+    'runner',
     'testing',
     'visual',
+    # runner public APIs
+    'RunResult',
+    'run_stage',
     # intersect public APIs
     'WorkflowConfig',
     'run_workflow',
@@ -87,6 +94,8 @@ if typing.TYPE_CHECKING:
     from . import configs
     from . import intersect
     from . import merge
+    from . import notebook
+    from . import runner
     from . import testing
     from . import visual
     from .configs.schemas import SweepConfig
@@ -102,6 +111,8 @@ if typing.TYPE_CHECKING:
     from .merge.spatial import merge_intersected_polygons
     from .merge.sweep import DEFAULT_SWEEP_TRIALS
     from .merge.sweep import run_merge_sweep
+    from .runner import RunResult
+    from .runner import run_stage
     from .visual.renderer import LANDCOVER_COLORS
     from .visual.renderer import generate_interactive_html
     from .visual.renderer import plot_comparison_figure
@@ -110,8 +121,22 @@ if typing.TYPE_CHECKING:
 
 def __getattr__(name: str) -> typing.Any:
     '''Resolve top-level lazy exports and submodules on demand.'''
-    if name in {'cli', 'configs', 'intersect', 'merge', 'testing', 'visual'}:
+    submodules = {
+        'cli',
+        'configs',
+        'intersect',
+        'merge',
+        'notebook',
+        'runner',
+        'testing',
+        'visual',
+    }
+    if name in submodules:
         return importlib.import_module(f'.{name}', __package__)
+
+    if name in {'RunResult', 'run_stage'}:
+        module = importlib.import_module('.runner', __package__)
+        return getattr(module, name)
 
     if name in {'WorkflowConfig', 'run_workflow'}:
         module = importlib.import_module('.intersect', __package__)

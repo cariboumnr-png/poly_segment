@@ -43,9 +43,17 @@ Public APIs:
     - `validate_stage_config`: Decoupled active-stage validator.
     - `load_config`: Load, parse, and validate JSON config file.
     - `parse_dict`: Parse in-memory dictionary into RootConfig.
+    - `PARAM_MAP`: Mapping of flat override names to schema targets.
+    - `coerce_flat_params`: Coerce flat overrides into nested dicts.
+    - `merge_config_dicts`: Merge section overrides onto base dict.
+    - `resolve_config`: Resolve base JSON and overrides into RootConfig.
 '''
 
 # local imports
+from .overrides import PARAM_MAP
+from .overrides import coerce_flat_params
+from .overrides import merge_config_dicts
+from .overrides import resolve_config
 from .parsers import load_config
 from .parsers import parse_dict
 from .schemas import CommonConfig
@@ -72,8 +80,12 @@ __all__ = [
     "SweepTrial",
     "VisualConfig",
     "RootConfig",
+    "PARAM_MAP",
     "SUPPORTED_FORMATS",
     "SUPPORTED_STAGES",
+    "coerce_flat_params",
+    "merge_config_dicts",
+    "resolve_config",
     "validate_common",
     "validate_intersect",
     "validate_merge",

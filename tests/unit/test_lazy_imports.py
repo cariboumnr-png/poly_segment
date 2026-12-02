@@ -57,8 +57,14 @@ def test_postobc_top_level_lazy_imports() -> None:
     assert postobc.configs is not None
     assert postobc.intersect is not None
     assert postobc.merge is not None
+    assert postobc.notebook is not None
+    assert postobc.runner is not None
     assert postobc.testing is not None
     assert postobc.visual is not None
+
+    # runner symbols
+    assert postobc.RunResult is not None
+    assert callable(postobc.run_stage)
 
     # intersect symbols
     assert postobc.WorkflowConfig is not None
@@ -97,6 +103,17 @@ def test_postobc_subpackage_lazy_imports() -> None:
     '''
     assert postobc.configs.RootConfig is not None
     assert callable(postobc.configs.load_config)
+    assert callable(postobc.configs.resolve_config)
+
+    assert callable(postobc.runner.run_stage)
+    assert callable(postobc.runner.configure_logging)
+
+    assert callable(postobc.notebook.run)
+    assert callable(postobc.notebook.launch_ui)
+    assert callable(postobc.notebook.display_result)
+    assert callable(postobc.notebook.find_default_config)
+    assert callable(postobc.notebook.summary_dataframe)
+    assert callable(postobc.notebook.build_iframe_html)
 
     assert postobc.intersect.WorkflowConfig is not None
     assert callable(postobc.intersect.run_workflow)
@@ -140,6 +157,8 @@ def test_postobc_invalid_attribute_raises() -> None:
         postobc.configs,
         postobc.intersect,
         postobc.merge,
+        postobc.notebook,
+        postobc.runner,
         postobc.testing,
         postobc.visual,
     )

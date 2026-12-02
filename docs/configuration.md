@@ -600,6 +600,29 @@ precedence over the configuration file. The `postobc.cli` functions
 `run_intersect`, `run_merge`, `run_sweep`, and `run_e2e` read a
 configuration path and return the execution result.
 
+### Runtime override resolution (`resolve_config`)
+
+Notebooks and programmatic callers can layer flat overrides over an
+optional base JSON file via `postobc.configs.resolve_config` (used
+automatically by `postobc.notebook.run`). Precedence order from highest
+to lowest:
+
+1. **Runtime overrides** (`overrides` / keyword arguments) — `None` and
+   blank strings (`""`) are ignored so unset UI fields never overwrite
+   base values. Relative override paths resolve against `base_dir` (or
+   the current working directory).
+2. **Base JSON file or dictionary** (`config_path` / `config_dict`) —
+   relative paths inside a JSON file continue to resolve against that
+   file's directory.
+3. **Schema defaults** — applied for any omitted optional key.
+
+Supported flat override keys are registered in `postobc.configs.PARAM_MAP`
+(including `mu`, `output_format`, `overwrite`, `verbose`, `source_folder`,
+`source_gdb_name`, `source_layer_prefix`, `object_level_merge`,
+`destination_folder`, `gdb_version`, `table_version`, `threshold`,
+`metrics`, `per_metric_thresholds`, `min_shared_length`, `layer_version`,
+`visualize`, `raw_gdb`, `output_image`, `output_html`, and `trials`).
+
 ## JSON authoring tips
 
 - JSON does not allow comments or trailing commas. Keep notes in this

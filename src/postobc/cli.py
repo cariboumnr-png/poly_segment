@@ -38,13 +38,12 @@ Public APIs:
 
 # standard imports
 import argparse
-import logging
 import pathlib
 import typing
 # local imports
 import postobc.configs as configs
+import postobc.runner as runner
 
-LOGGER = logging.getLogger("postobc")
 DEFAULT_CONFIG_PATH = pathlib.Path("postobc_config.json")
 
 
@@ -87,13 +86,8 @@ def run_intersect(config_path: pathlib.Path) -> None:
         config_path:
             Path to JSON configuration file.
     '''
-    import postobc.intersect.executor as executor
-
     config = configs.load_config(config_path, stage="intersect")
-    stage1_config = config.to_stage1_config()
-    LOGGER.info("Starting Stage 1 intersection for mu %d", config.common.mu)
-    executor.run_workflow(stage1_config)
-    LOGGER.info("Stage 1 intersection completed successfully.")
+    runner.run_stage(config, stage="intersect")
 
 
 def run_merge(
@@ -113,24 +107,13 @@ def run_merge(
         geopandas.GeoDataFrame:
             Merged polygon GeoDataFrame.
     '''
-    import postobc.merge.executor as executor
-
     config = configs.load_config(config_path, stage="merge")
-    stage2_config = config.to_stage2_config()
-    LOGGER.info(
-        "Starting Stage 2 merge (threshold=%.4f)",
-        stage2_config.threshold,
+    result = runner.run_stage(
+        config,
+        stage="merge",
+        visualize=None if visualize else False,
     )
-    merged_gdf = executor.run_merge(stage2_config)
-    LOGGER.info(
-        "Stage 2 merge completed: %d stands generated.",
-        len(merged_gdf),
-    )
-
-    if visualize:
-        _render_visuals(config, stage2_config, merged_gdf)
-
-    return merged_gdf
+    return result.merged_gdf
 
 
 def run_sweep(
@@ -150,19 +133,10 @@ def run_sweep(
         dict[str, typing.Any]:
             Sweep execution report containing trial results and paths.
     '''
-    import postobc.merge.sweep as sweep
-
     config = configs.load_config(config_path, stage="sweep")
-    LOGGER.info(
-        "Starting Stage 2 sweep with %d trials.",
-        len(config.sweep.trials) if config.sweep else 0,
-    )
-    report = sweep.run_merge_sweep(config, visualize=visualize)
-    LOGGER.info(
-        "Stage 2 sweep completed: %d trials.",
-        len(report["trials"]),
-    )
-    return report
+    result = runner.run_stage(config, stage="sweep", visualize=visualize)
+    assert result.sweep_report is not None
+    return result.sweep_report
 
 
 def run_e2e(
@@ -182,23 +156,13 @@ def run_e2e(
         geopandas.GeoDataFrame:
             Merged polygon GeoDataFrame.
     '''
-    import postobc.intersect.executor as intersect_executor
-    import postobc.merge.executor as merge_executor
-
     config = configs.load_config(config_path, stage="e2e")
-    stage1_config = config.to_stage1_config()
-    LOGGER.info("Starting E2E Pipeline [Stage 1: Intersect]")
-    intersect_executor.run_workflow(stage1_config)
-
-    stage2_config = config.to_stage2_config()
-    LOGGER.info("Starting E2E Pipeline [Stage 2: Merge]")
-    merged_gdf = merge_executor.run_merge(stage2_config)
-    LOGGER.info("E2E Pipeline merge completed successfully.")
-
-    if visualize:
-        _render_visuals(config, stage2_config, merged_gdf)
-
-    return merged_gdf
+    result = runner.run_stage(
+        config,
+        stage="e2e",
+        visualize=None if visualize else False,
+    )
+    return result.merged_gdf
 
 
 def main(argv: typing.Sequence[str] | None = None) -> int:
@@ -216,7 +180,7 @@ def main(argv: typing.Sequence[str] | None = None) -> int:
     parser = build_parser()
     args = parser.parse_args(argv)
 
-    _configure_logging(verbose=args.verbose)
+    runner.configure_logging(verbose=args.verbose)
     config_path = args.config or DEFAULT_CONFIG_PATH
 
     if args.command == "intersect":
@@ -261,37 +225,3 @@ def _add_stage_parser(
             action="store_true",
             help="Disable automatic generation of comparison visuals.",
         )
-
-
-def _configure_logging(verbose: bool) -> None:
-    '''Initialize logging configuration with standard formatting.'''
-    level = logging.DEBUG if verbose else logging.INFO
-    logging.basicConfig(
-        level=level,
-        format="%(asctime)s %(levelname)s [%(name)s]: %(message)s",
-        datefmt="%Y-%m-%d %H:%M:%S",
-    )
-
-
-def _render_visuals(
-    config: configs.RootConfig,
-    stage2_config: typing.Any,
-    merged_gdf: typing.Any,
-) -> None:
-    '''Render workflow visual comparison graphics and HTML.'''
-    import postobc.visual.renderer as renderer
-
-    if config.visual is None or not config.visual.visualize:
-        return
-
-    raw_gdb = config.visual.raw_gdb
-    if raw_gdb is None and config.intersect is not None:
-        raw_gdb = config.to_stage1_config().source_dataset
-
-    renderer.render_workflow_visualizations(
-        base_config=stage2_config,
-        merged_input=merged_gdf,
-        raw_source_gdb=raw_gdb,
-        output_png=config.visual.output_image,
-        output_html=config.visual.output_html,
-    )

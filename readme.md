@@ -41,7 +41,8 @@ source .venv/bin/activate        # Windows: .\.venv\Scripts\activate
 pip install -e .
 ```
 
-Install the test dependencies with `pip install -e ".[test]"`.
+Install the test dependencies with `pip install -e ".[test]"`, or add
+local notebook support with `pip install -e ".[notebook]"`.
 
 ## Quick demo
 
@@ -91,6 +92,33 @@ postobc {intersect,merge,sweep,e2e} [--config PATH] [--verbose]
 
 The CLI is also available as `python -m postobc`.
 
+## Local interactive notebook
+
+Run and inspect any stage interactively inside JupyterLab or VS Code
+using [`notebooks/local_workflow.ipynb`](notebooks/local_workflow.ipynb):
+
+```bash
+pip install -e ".[notebook]"
+jupyter lab notebooks/local_workflow.ipynb
+```
+
+Or invoke any stage directly from a notebook cell with inline parameter
+overrides:
+
+```python
+import postobc.notebook as notebook
+
+result = notebook.run(
+    stage="e2e",
+    threshold=0.08,
+    metrics=("zq95", "vci_1m"),
+)
+```
+
+For an interactive `ipywidgets` control panel, call
+`notebook.launch_ui()`. Both modes display summary tables, comparison
+PNGs, and the interactive SVG/HTML map inline.
+
 ## Configuration
 
 All stages read the same JSON file, organised into `common`, `intersect`,
@@ -131,11 +159,14 @@ validated JSON loader used by the CLI.
 project-root/
 ├── src/postobc/
 │   ├── cli.py                 # unified command-line dispatcher
-│   ├── configs/               # schemas, parsers, and validators
+│   ├── runner.py              # surface-agnostic stage runner and RunResult
+│   ├── configs/               # schemas, parsers, overrides, and validators
 │   ├── intersect/             # Stage 1: intersection and neighbours
 │   ├── merge/                 # Stage 2: merging and parameter sweeps
+│   ├── notebook/              # local Jupyter runner, display, and widget UI
 │   ├── testing/               # synthetic dataset generation
 │   └── visual/                # PNG and interactive HTML rendering
+├── notebooks/                 # local interactive workflow notebooks
 ├── tests/
 │   ├── unit/                  # fast, isolated tests
 │   └── integration/           # end-to-end tests on synthetic data
